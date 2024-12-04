@@ -1,14 +1,14 @@
 import React, { Component } from 'react';
-import {Redirect} from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 
 import {Statusbar} from './ui';
-import {CancelSpinnerIcon, generatePath, abortableFetch} from './common';
+import {CancelSpinnerIcon, generatePath, abortableFetch, withRouter, protocol} from './common';
 
 import {LogoSplash} from './logo';
 
 
 
-export class SplashBundle extends Component {
+class SplashBundle extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -17,8 +17,8 @@ export class SplashBundle extends Component {
     this.logoSplash = React.createRef();
   }
   render() {
-    var splashScrollableStyle = {display: "inline-block", textAlign: "center"}
-    var animationEffect = null;
+    let splashScrollableStyle = {display: "inline-block", textAlign: "center"}
+    let animationEffect = null;
 
     if (this.state.bundleLoading) {
       splashScrollableStyle.pointerEvents = 'none'
@@ -91,6 +91,8 @@ export class SplashBundle extends Component {
   }
 }
 
+export default withRouter(SplashBundle);
+
 class NewBundleButton extends Component {
   constructor(props) {
     super(props);
@@ -113,7 +115,7 @@ class NewBundleButton extends Component {
   loadBundle = (event) => {
     console.log("NewBundleButton.loadBundle");
 
-    var doFetch = true
+    let doFetch = true
     let fetchURL, fetchBody
 
     if (['load:phoebe2', 'load:legacy'].indexOf(this.props.type)!==-1) {
@@ -124,20 +126,20 @@ class NewBundleButton extends Component {
         doFetch = false
       } else {
         // then coming from the onChange of the input
-        fetchURL = "http://"+this.props.app.state.serverHost+"/open_bundle/"+this.props.type
+        fetchURL = protocol+this.props.app.state.serverHost+"/open_bundle/"+this.props.type
 
-        var data = new FormData()
+        let data = new FormData()
         data.append('file', this.fileInput.current.files[0])
         data.append('clientid', this.props.app.state.clientid)
         data.append('client_version', this.props.app.state.clientVersion)
         fetchBody = data
       }
     } else if (this.props.type === 'transfer') {
-      fetchURL = "http://"+this.props.match.params.server+"/open_bundle"
-      var data = {json: this.props.app.state.bundleTransferJson, bundleid: this.props.match.params.bundleid, clientid: this.props.app.state.clientid, client_version: this.props.app.state.clientVersion}
+      fetchURL = protocol+this.props.match.params.server+"/open_bundle"
+      let data = {json: this.props.app.state.bundleTransferJson, bundleid: this.props.match.params.bundleid, clientid: this.props.app.state.clientid, client_version: this.props.app.state.clientVersion}
       fetchBody = JSON.stringify(data)
     } else {
-      fetchURL = "http://"+this.props.app.state.serverHost+"/new_bundle/"+this.props.type
+      fetchURL = protocol+this.props.app.state.serverHost+"/new_bundle/"+this.props.type
       fetchBody = JSON.stringify({clientid: this.props.app.state.clientid, client_version: this.props.app.state.clientVersion})
     }
 
@@ -146,7 +148,9 @@ class NewBundleButton extends Component {
       this.props.splashBundle.setState({bundleLoading: true});
 
       this.abortLoadBundleController = new window.AbortController();
-      abortableFetch(fetchURL, {method: 'POST', body: fetchBody, signal: this.abortLoadBundleController.signal})
+      console.log(fetchURL)
+      abortableFetch(fetchURL, {method: 'POST', headers: {"Content-Type": "application/json"},
+                                            body: fetchBody, signal: this.abortLoadBundleController.signal})
         .then(res => res.json())
         .then(json => {
           if (json.data.success) {
@@ -254,15 +258,15 @@ class NewBundleButton extends Component {
   }
   render () {
     if (this.state.redirectBundleid) {
-      return (<Redirect to={generatePath(this.props.app.state.serverHost, this.state.redirectBundleid)}/>)
+      return (<Navigate to={generatePath(this.props.app.state.serverHost, this.state.redirectBundleid)}/>)
     }
 
-    var fileInput = null;
+    let fileInput = null;
     if (['load:phoebe2', 'load:legacy'].indexOf(this.props.type)!==-1) {
       fileInput = <input id={"fileinput-"+this.props.type} type="file" ref={this.fileInput} style={{ display: 'none' }} onFocus={this.loadBundle} onChange={this.loadBundle}/>
     }
 
-    var loadingSpan = null;
+    let loadingSpan = null;
     if (this.state.bundleLoading) {
       loadingSpan = <CancelSpinnerIcon onCancel={this.abortLoadBundle} title="bundle loading (this can take some time... click to cancel)"/>
     }

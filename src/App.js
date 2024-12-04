@@ -1,27 +1,27 @@
-import React, { Component } from 'react';
-import {Switch, Route} from 'react-router-dom'
+import React, {Component} from 'react';
+import {Route, Routes} from 'react-router-dom'
 import './App.css';
 
 import isElectron from 'is-electron'; // https://github.com/cheton/is-electron
 import SocketIO from 'socket.io-client'; // https://www.npmjs.com/package/socket.io-client
-
 // NOTE: currently use a local version until PR is accepted, in which case we can lose the ./ and update the version requirements in package.json
 // local version now also includes a getSearchString() which we'd have to rewrite if using the dependency
 import ReactQueryParams from './react-query-params'; // https://github.com/jeff3dx/react-query-params
-
 import {history} from './history'
-import {Router, isStaticFile, randomstr, generatePath} from './common'
-import {SplashBundle} from './splash-bundle';
-import {SplashServer} from './splash-server';
+import {generatePath, isStaticFile, MyRouter, randomstr, withRouter} from './common'
+import RoutedSplashBundle from './splash-bundle';
+import RoutedSplashServer from './splash-server';
 // import {SettingsServers, SettingsBundles} from './settings';
-import {Bundle} from './bundle';
+import RoutedBundle from './bundle';
 // import {PSPanel} from './panel-ps';
 import {NotFound} from './errors';
+import {protocol} from "./common";
+
 
 const socketOptions = {
       reconnection: true,
       reconnectionAttempts: Infinity,
-      reconnectionDelay: 1 * 1000,
+      reconnectionDelay: 1000,
       reconnectionDelayMax: 10 * 1000,
       autoConnect: true,
       transports: ['websocket'],
@@ -47,8 +47,8 @@ class App extends ReactQueryParams {
       settingsServerHosts: [],
       settingsDismissedTips: [],
       allowDisconnectReadonly: false,
-      clientVersion: '1.0.1', // UPDATE ON NEW RELEASE, also update package.json.version to match
-      serverMinVersion: '2.3.0',  // UPDATE ON NEW RELEASE - any warnings need to go in common.getServerWarning
+      clientVersion: '1.1.0', // UPDATE ON NEW RELEASE, also update package.json.version to match
+      serverMinVersion: '2.4.0',  // UPDATE ON NEW RELEASE - any warnings need to go in common.getServerWarning
       latestClientVersion: null, // leave at null, updated by getLatestClientVersion
       latestServerVersion: null, // leave at null, updated by getLatestServerVersion
       clientWarning: null, // leave at null, will be set when connected to a server, serverWarning can be checked on the fly via common.getServerWarning(serverPhoebeVersion)
@@ -57,7 +57,7 @@ class App extends ReactQueryParams {
     this.socket = null;
   }
   clearQueryParams = () => {
-    var newQueryParams = {}
+    let newQueryParams = {}
     Object.keys(this.queryParams).forEach( k => {
         newQueryParams[k] = [];
     })
@@ -66,7 +66,7 @@ class App extends ReactQueryParams {
     // window.location.search = "";
   }
   getSettingFromStorage = (k) => {
-    return window.localStorage.getItem(k, null)
+    return window.localStorage.getItem(k)
   }
   updateSetting = (k,v) => {
     console.log("App.updateSetting "+k+"="+v)
@@ -75,20 +75,21 @@ class App extends ReactQueryParams {
     this.setState({[k]: v});
   }
   getElectronChildProcessPort = () => {
-    this.setState({electronChildProcessPort: window.require('electron').remote.getGlobal('pyPort')})
+    window.electronAPI.getPyPort().then((value) =>
+      this.setState({electronChildProcessPort: value})
+    )
   }
   redirectFromArgs = (server, bundleid, action, filter) => {
     // alert("redirectFromArgs "+server+" "+bundleid+" "+action+" "+filter)
     if (server !== null) {
       // then we need to do a redirect based on command line arguments
       // NOTE: we can assume a static file in electron at this point
-      const url = window.location.origin + window.location.pathname + "?" + filter + "#" + generatePath(server, bundleid, action, null)
       // alert("redirecting to "+url)
-      window.location.href = url
+      window.location.href = window.location.origin + window.location.pathname + "?" + filter + "#" + generatePath(server, bundleid, action, null)
     }
   }
   componentDidMount() {
-    var stateisElectron = isElectron();
+    let stateisElectron = isElectron();
     this.setState({isElectron: stateisElectron})
     let defaultServerHosts;
     if (stateisElectron) {
@@ -98,11 +99,11 @@ class App extends ReactQueryParams {
       defaultServerHosts = "server.phoebe-project.org"
     }
 
-    var settingsServerHosts = this.getSettingFromStorage('settingsServerHosts') || defaultServerHosts
+    let settingsServerHosts = this.getSettingFromStorage('settingsServerHosts') || defaultServerHosts
     if (settingsServerHosts) {
       this.setState({settingsServerHosts: settingsServerHosts.split(',')});
     }
-    var settingsDismissedTips = this.getSettingFromStorage('settingsDismissedTips') || null
+    let settingsDismissedTips = this.getSettingFromStorage('settingsDismissedTips') || null
     if (settingsDismissedTips) {
       this.setState({settingsDismissedTips: settingsDismissedTips.split(',')});
     }
@@ -114,16 +115,16 @@ class App extends ReactQueryParams {
 
     if (stateisElectron) {
       // TODO: allow passing json for bundle (and server defaulting to subprocess if not provided)
-      if (!window.require('electron').remote.getGlobal('ignoreArgs')) {
+      if (!window.electronAPI.ignoreArgs()) {
         // this will set ignoreArgs to true so that we don't try processing again (on a reload, redirect, new window, etc)
-        window.require('electron').remote.getGlobal('setIgnoreArgs')(true);
-        const args = window.require('electron').remote.getGlobal('args');
-        var server = args['s'] || null;
-        var bundleid = args['b'] || null;
-        var jfile = args['j'] || null;
-        var filter = args['f'] || '';
-        var action = args['a'] || null;
-        var port = args['p'] || 5000
+        window.electronAPI.setIgnoreArgs(true);
+        const args = window.electronAPI.getArgs();
+        let server = args['s'] || null;
+        let bundleid = args['b'] || null;
+        let jfile = args['j'] || null;
+        let filter = args['f'] || '';
+        let action = args['a'] || null;
+        let port = args['p'] || 5000
 
         if (server === null) {
           server = 'localhost:'+port
@@ -131,8 +132,8 @@ class App extends ReactQueryParams {
 
         if (jfile !== null) {
 
-          var json = window.require('fs').readFileSync(jfile, "utf8")
-          fetch("http://"+server+"/open_bundle/load:phoebe2", {method: 'POST', body: JSON.stringify({json: json, bundleid: bundleid})})
+          let json = window.require('fs').readFileSync(jfile, "utf8")
+          fetch(protocol+server+"/open_bundle/load:phoebe2", {method: 'POST', body: JSON.stringify({json: json, bundleid: bundleid})})
             .then(res => res.json())
             .then(json => {
               if (json.data.success) {
@@ -159,7 +160,7 @@ class App extends ReactQueryParams {
       .then(res => res.json())
       .then(json => this.setState({latestServerVersion: json[0]['tag_name'] || null}))
       .catch(err => {
-        console.log("failed to fetch latestServerVersion")
+        console.log("failed to fetch latestServerVersion", err)
         this.setState({latestServerVersion: null})
       })
   }
@@ -173,26 +174,28 @@ class App extends ReactQueryParams {
         this.setState({latestClientVersion: null})
       })
   }
-  getServerPhoebeVersion = (serverHost) => {
-    fetch("http://"+serverHost+"/info", {method: 'POST', body: JSON.stringify({client_version: this.state.clientVersion, clientid: this.state.clientid})})
+  getServerPhoebeVersion(serverHost) {
+    fetch(protocol+serverHost+"/info", {method: 'POST', headers: {"Content-Type": "application/json"},
+                                                    body: JSON.stringify({client_version: this.state.clientVersion,
+                                                                                clientid: this.state.clientid})})
       .then(res => res.json())
       .then(json => {
         this.setState({serverPhoebeVersion: json.data.phoebe_version, serverInfo: json.data.info || '', serverAvailableKinds: json.data.available_kinds, clientWarning: json.data.client_warning || null})
       })
       .catch(err => {
-        if (!this.queryParams.disconnectButton && (!this.state.isElectron || !window.require('electron').remote.getGlobal('args').w)) {
+        console.log(err)
+        if (!this.queryParams.disconnectButton && (!this.state.isElectron || !window.electronAPI.getArgs().w)) {
           alert("server may no longer be available.  Cancel connection to rescan.")
         }
         this.setState({serverPhoebeVersion: null, serverInfo: null, serverAvailableKinds: null});
       });
-    }
-  serverConnect = (server) => {
-    var serverHost = server || this.props.match.params.server
+  }
+  serverConnect(server) {
+    let serverHost = server || this.props.match.params.server
 
     if (this.queryParams.disconnect) {
       return
     }
-
 
     console.log("App.serverConnect to "+serverHost);
 
@@ -206,7 +209,7 @@ class App extends ReactQueryParams {
 
     this.getServerPhoebeVersion(serverHost);
 
-    this.socket = SocketIO("http://"+serverHost, socketOptions);
+    this.socket = SocketIO(protocol+serverHost, socketOptions);
 
     this.socket.on('connect', (data) => {
       this.setState({serverStatus: "connected", serverStartingChildProcess: false, serverAllowAutoconnect: false});
@@ -223,7 +226,8 @@ class App extends ReactQueryParams {
       this.serverDisconnect();
     });
   }
-  serverDisconnect = () => {
+
+  serverDisconnect() {
     console.log("App.serverDisconnect");
 
     if (this.socket) {
@@ -236,7 +240,8 @@ class App extends ReactQueryParams {
 
     this.setState({serverStatus: "disconnected", serverHost: null, serverPhoebeVersion: null, clientWarning: null});
   }
-  emit = (channel, packet) => {
+
+  emit(channel, packet) {
     if (this.socket) {
       packet['clientid'] = this.state.clientid;
       packet['client_version'] = this.state.clientVersion;
@@ -254,25 +259,25 @@ class App extends ReactQueryParams {
       public_url = process.env.PUBLIC_URL
     }
     return (
-      <Router history={history} ref={this.router}>
-        <Switch>
-          {/* NOTE: all Route components should be wrapped by a Server component to handle parsing the /:server (or lack there-of) and handing connecting/disconnecting to the websocket */}
-          <Route exact path={public_url + '/'} render={(props) => <Server {...props} app={this}><SplashServer {...props} app={this}/></Server>}/>
-          {/* <Route exact path={public_url + '/:clientid'} render={(props) => <Server {...props} app={this}><SplashServer {...props} app={this}/></Server>}/> */}
-          {/* <Route exact path={public_url + '/settings/servers'} render={(props) => <Server {...props} serverNotRequired={true} app={this}><SettingsServers {...props} app={this}/></Server>}/> */}
-          {/* <Route exact path={public_url + '/:server/settings/servers'} render={(props) => <Server {...props} serverNotRequired={true} app={this}><SettingsServers {...props} app={this}/></Server>}/> */}
-          {/* <Route exact path={public_url + '/:server/settings/bundles'} render={(props) => <Server {...props} serverNotRequired={true} app={this}><SettingsBundles {...props} app={this}/></Server>}/> */}
-          <Route path={public_url + '/:server/open'} render={(props) => <Server {...props} app={this}><SplashBundle {...props} app={this} openDialog={true}/></Server>}/>
-          <Route path={public_url + '/:server/transfer/:bundleid'} render={(props) => <Server {...props} app={this}><SplashBundle {...props} app={this} transfer={true}/></Server>}/>
-          <Route path={public_url + '/:server/:bundleid/servers'} render={(props) => <Server {...props} app={this}><SplashServer {...props} app={this} switchServer={true}/></Server>}/>
-          <Route path={public_url + '/:server/:bundleid/ps'} render={(props) => <Server {...props} app={this}><Bundle {...props} app={this} PSPanelOnly={true}/></Server>}/>
-          <Route path={public_url + '/:server/:bundleid/figures'} render={(props) => <Server {...props} app={this}><Bundle {...props} app={this} FigurePanelOnly={true}/></Server>}/>
-          <Route path={public_url + '/:server/:bundleid/:action'} render={(props) => <Server {...props} app={this}><Bundle {...props} app={this}/></Server>}/>
-          <Route path={public_url + '/:server/:bundleid'} render={(props) => <Server {...props} app={this}><Bundle {...props} app={this}/></Server>}/>
-          <Route path={public_url + '/:server'} render={(props) => <Server {...props} app={this}><SplashBundle {...props} app={this}/></Server>}/>
-          <Route path="*" component={NotFound} />
-        </Switch>
-      </Router>
+      <MyRouter history={history} ref={this.router}>
+        <Routes>
+          {/* NOTE: all Route components should be wrapped by a RoutedServer component to handle parsing the /:server (or lack there-of) and handing connecting/disconnecting to the websocket */}
+          <Route path={public_url + '/'} element={<RoutedServer {...this.props} app={this}><RoutedSplashServer app={this}/></RoutedServer>}/>
+          {/* <Route exact path={public_url + '/:clientid'} render={(props) => <RoutedServer {...props} app={this}><SplashServer {...props} app={this}/></RoutedServer>}/> */}
+          {/* <Route exact path={public_url + '/settings/servers'} render={(props) => <RoutedServer {...props} serverNotRequired={true} app={this}><SettingsServers {...props} app={this}/></RoutedServer>}/> */}
+          {/* <Route exact path={public_url + '/:server/settings/servers'} render={(props) => <RoutedServer {...props} serverNotRequired={true} app={this}><SettingsServers {...props} app={this}/></RoutedServer>}/> */}
+          {/* <Route exact path={public_url + '/:server/settings/bundles'} render={(props) => <RoutedServer {...props} serverNotRequired={true} app={this}><SettingsBundles {...props} app={this}/></RoutedServer>}/> */}
+          <Route path={public_url + '/:server/open'} element={<RoutedServer  {...this.props} app={this}><RoutedSplashBundle app={this} openDialog={true}/></RoutedServer>}/>
+          <Route path={public_url + '/:server/transfer/:bundleid'} element={<RoutedServer {...this.props} app={this}><RoutedSplashBundle app={this} transfer={true}/></RoutedServer>}/>
+          <Route path={public_url + '/:server/:bundleid/servers'} element={<RoutedServer {...this.props} app={this}><RoutedSplashServer {...this.props} app={this} switchServer={true}/></RoutedServer>}/>
+          <Route path={public_url + '/:server/:bundleid/ps'} element={<RoutedServer {...this.props} app={this}><RoutedBundle app={this} PSPanelOnly={true}/></RoutedServer>}/>
+          <Route path={public_url + '/:server/:bundleid/figures'} element={<RoutedServer {...this.props} app={this}><RoutedBundle app={this} FigurePanelOnly={true}/></RoutedServer>}/>
+          <Route path={public_url + '/:server/:bundleid/:action'} element={<RoutedServer {...this.props} app={this}><RoutedBundle app={this}/></RoutedServer>}/>
+          <Route path={public_url + '/:server/:bundleid'} element={<RoutedServer {...this.props} app={this}><RoutedBundle app={this}/></RoutedServer>}/>
+          <Route path={public_url + '/:server'} element={<RoutedServer {...this.props} app={this}><RoutedSplashBundle app={this}/></RoutedServer>}/>
+          <Route path="*" element={<NotFound/>} />
+        </Routes>
+      </MyRouter>
     )
   }
 }
@@ -288,10 +293,10 @@ class Server extends Component {
   // becomes bloated, it may be nice to have that code separation by moving
   // all server-related logic here.
   componentDidUpdate() {
-    var server = this.props.match.params.server;
+    let server = this.props.match.params.server;
 
     if (server != this.props.app.state.serverHost && !this.props.app.state.allowDisconnectReadonly) {
-      // NOTE must be !=, not !==
+      // NOTE must be !=, not !==, otherwise I get recursion errors
       if (server) {
         // this.props.app.setState({serverHost: server})
         console.log("connecting to server because of URL")
@@ -310,13 +315,14 @@ class Server extends Component {
 
     let clientid
     if (isElectron()) {
-      clientid = window.require('electron').remote.getGlobal('clientid');
+      window.electronAPI.getClientId().then((value) =>
+        this.props.app.setState({clientid: value})
+      )
     } else {
-      clientid = "web-"+randomstr(5);
+      this.props.app.setState({clientid: "web-"+randomstr(5)})
     }
-    this.props.app.setState({clientid: clientid})
-
   }
+
   render() {
     if (this.props.app.state.serverStatus==='connected' || this.props.serverNotRequired || this.props.app.state.allowDisconnectReadonly) {
       return (
@@ -334,11 +340,12 @@ class Server extends Component {
       return (
         // then we'll display there server splash.  If a server is connecting/reconnecting
         // then the splash server will show that state.
-        <SplashServer {...this.props}/>
+        <RoutedSplashServer {...this.props}/>
       )
     }
   }
 }
 
+const RoutedServer = withRouter(Server);
 
 export default App;

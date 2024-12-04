@@ -1,28 +1,20 @@
 import React, { Component } from 'react';
-import {Redirect} from 'react-router-dom';
-import 'babel-polyfill';
+import { Navigate } from 'react-router-dom';
 import cloneDeep from 'lodash/cloneDeep';
-
-
-import {toast} from 'react-toastify';
-import ToggleButton from 'react-toggle-button'; // https://www.npmjs.com/package/react-toggle-button
-import Select from 'react-select'; // https://react-select.com/home
-import CreatableSelect from 'react-select/creatable'; // https://react-select.com/creatable
+import { toast } from 'react-toastify';
+import { ToggleButton } from '@asphalt-react/toggle-button';
+import Select from 'react-select'; // http://react-select.com/home
+import CreatableSelect from 'react-select/creatable'; // http://react-select.com/creatable
 import makeAnimated from 'react-select/animated';
 const animatedComponents = makeAnimated();
 
-import {FigurePanelWidth} from './panel-figures';
-import {PSPanel, PSGroup} from './panel-ps';
-import {LogoSpinner} from './logo';
-
-// import FlipMove from 'react-flip-move'; // https://github.com/joshwcomeau/react-flip-move
-
-import {Link, Twig, generatePath, abortableFetch, mapObject, filterObjectByKeys, popUpWindow, FileReader} from './common';
-// import {LogoSpinner} from './logo';
+import { FigurePanelWidth } from './panel-figures';
+import { PSPanel } from './panel-ps';
+import { LogoSpinner } from './logo';
+import {MyLink, generatePath, abortableFetch, mapObject, FileReader, protocol} from './common';
 import {Panel} from './ui';
-import {Tag} from './panel-tags';
 
-// import isElectron from 'is-electron'; // https://github.com/cheton/is-electron
+// import FlipMove from 'react-flip-move'; // http://github.com/joshwcomeau/react-flip-move
 
 class ActionContentNewParameters extends Component {
   render() {
@@ -44,7 +36,7 @@ class ActionContentImport extends Component {
     const file = event.target.files[0];
     this.setState({file: file});
     // console.log(file)
-    var reader = new window.FileReader();
+    let reader = new window.FileReader();
     reader.onload = this.onLoadFileHandler;
     reader.readAsText(file, "UTF-8");
 
@@ -56,7 +48,7 @@ class ActionContentImport extends Component {
   }
 
   onChangeLabel = (inputValue, actionMeta) => {
-    var value = null
+    let value = null
     if (inputValue !== null) {
       value = inputValue.value
     }
@@ -64,15 +56,15 @@ class ActionContentImport extends Component {
     this.props.onUpdatePacket({[this.props.action.split('_')[1]]: value})
   }
   render() {
-    var addType = this.props.context;
+    let addType = this.props.context;
 
-    var labelChoices = [];
+    let labelChoices = [];
     if (addType === 'model') {
-      var labelChoices = this.props.bundle.state.tags.models || [];
+      labelChoices = this.props.bundle.state.tags.models || [];
     } else if (addType === 'solution') {
-      var labelChoices = this.props.bundle.state.tags.solutions || [];
+      labelChoices = this.props.bundle.state.tags.solutions || [];
     }
-    var labelChoicesList = labelChoices.map((choice) => ({value: choice, label: choice +' (overwrite)'}))
+    let labelChoicesList = labelChoices.map((choice) => ({value: choice, label: choice +' (overwrite)'}))
 
     return (
       <div>
@@ -127,7 +119,7 @@ class ActionContentAdd extends Component {
   //   this.props.onUpdatePacket({[this.props.action.split('_')[1]]: e.target.value})
   // }
   onChangeLabel = (inputValue, actionMeta) => {
-    var value = null
+    let value = null
     if (inputValue !== null) {
       value = inputValue.value
     }
@@ -135,29 +127,29 @@ class ActionContentAdd extends Component {
     this.props.onUpdatePacket({[this.props.action.split('_')[1]]: value})
   }
   render() {
-    var addType = this.props.action.split('_')[1]
-    var availableKinds = this.props.app.state.serverAvailableKinds[addType]
-    var availableKindsList = availableKinds.map((choice) => ({value: choice, label: choice}))
+    let addType = this.props.action.split('_')[1]
+    let availableKinds = this.props.app.state.serverAvailableKinds[addType]
+    let availableKindsList = availableKinds.map((choice) => ({value: choice, label: choice}))
 
-    if (addType=='feature'){
-      var availableComponents = this.props.bundle.state.tags['components'] || ['']
-      var availableComponentsList = availableComponents.map((choice) => ({value: choice, label: choice}))
+    if (addType === 'feature'){
+      let availableComponents = this.props.bundle.state.tags['components'] || ['']
+      let availableComponentsList = availableComponents.map((choice) => ({value: choice, label: choice}))
 
-      var availableDatasets = this.props.bundle.state.tags['datasets'] || ['']
-      var availableDatasetsList = availableDatasets.map((choice) => ({value: choice, label: choice}))
+      let availableDatasets = this.props.bundle.state.tags['datasets'] || ['']
+      let availableDatasetsList = availableDatasets.map((choice) => ({value: choice, label: choice}))
 
       const contextsForFeatureKind = {'spot': ['component'], 'pulsation': ['component'], 'gaussian_process': ['dataset']}
-      var contextsForFeature = contextsForFeatureKind[this.state.kind] || ['component']
+      let contextsForFeature = contextsForFeatureKind[this.state.kind] || ['component']
     }
 
     if (this.state.kind===null) {
       // then defaults based on kind
-      var kind = {'dataset': 'lc', 'compute': 'phoebe', 'component': 'star', 'figure': 'dataset.lc'}[addType] || availableKinds[0]
+      let kind = {'dataset': 'lc', 'compute': 'phoebe', 'component': 'star', 'figure': 'dataset.lc'}[addType] || availableKinds[0]
       this.setState({kind: kind})
       this.props.onUpdatePacket({kind: kind})
     }
 
-    if (addType=='feature') {
+    if (addType === 'feature') {
       // alert(contextsForFeature)
       if (contextsForFeature.indexOf('component') === -1) {
         if (this.state.component !== null) {
@@ -181,8 +173,8 @@ class ActionContentAdd extends Component {
     }
 
 
-    var labelChoices = this.props.bundle.state.tags[addType+'s'] || [];
-    var labelChoicesList = labelChoices.map((choice) => ({value: choice, label: choice +' (overwrite)'}))
+    let labelChoices = this.props.bundle.state.tags[addType+'s'] || [];
+    let labelChoicesList = labelChoices.map((choice) => ({value: choice, label: choice +' (overwrite)'}))
 
     return (
       <div>
@@ -244,7 +236,7 @@ class ActionContentAddDistribution extends Component {
     }
   }
   onChangeLabel = (inputValue, actionMeta) => {
-    var value = null
+    let value = null
     if (inputValue !== null) {
       value = inputValue.value
     }
@@ -263,21 +255,21 @@ class ActionContentAddDistribution extends Component {
   }
 
   render() {
-    var addType = this.props.action.split('_')[1]
+    let addType = this.props.action.split('_')[1]
 
-    var labelChoices = this.props.bundle.state.tags[addType+'s'] || [];
-    var labelChoicesList = labelChoices.map((choice) => ({value: choice, label: choice +' (add to existing)'}))
+    let labelChoices = this.props.bundle.state.tags[addType+'s'] || [];
+    let labelChoicesList = labelChoices.map((choice) => ({value: choice, label: choice +' (add to existing)'}))
 
-    var availableParamsList = []
+    let availableParamsList = []
     if (this.props.bundle.state.paramsAllowDist) {
       mapObject(this.props.bundle.state.paramsAllowDist, (uniqueid, twig) => {
           availableParamsList.push({value: uniqueid, label: twig})
         })
     }
 
-    var valueParamsList = this.state.parameters
+    let valueParamsList = this.state.parameters
     if (valueParamsList.length === 0) {
-      var defaultUniqueids = this.props.bundle.state.redirectArgs['uniqueids'] || null;
+      let defaultUniqueids = this.props.bundle.state.redirectArgs['uniqueids'] || null;
       if (defaultUniqueids !== null) {
         this.onChangeParameters(defaultUniqueids.map((uniqueid) => ({value: uniqueid, label: this.props.bundle.state.paramsAllowDist[uniqueid]})))
         this.props.bundle.setState({redirectArgs: {}})
@@ -323,9 +315,9 @@ class ActionContentRename extends Component {
     this.props.onUpdatePacket({['new_'+this.props.action.split('_')[1]]: e.target.value})
   }
   render() {
-    var renameType = this.props.action.split('_')[1]
-    var availableLabels = this.props.bundle.state.tags[renameType+'s'] || [];
-    var availableLabelsList = availableLabels.map((choice) => ({value: choice, label: choice}))
+    let renameType = this.props.action.split('_')[1]
+    let availableLabels = this.props.bundle.state.tags[renameType+'s'] || [];
+    let availableLabelsList = availableLabels.map((choice) => ({value: choice, label: choice}))
 
     if (this.state.labelOld===null) {
       // then defaults based on kind
@@ -370,13 +362,13 @@ class ActionContentRemove extends Component {
   }
 
   render() {
-    var removeType = this.props.action.split('_')[1]
-    var availableLabels = this.props.bundle.state.tags[removeType+'s'] || [];
-    var availableLabelsList = availableLabels.map((choice) => ({value: choice, label: choice}))
+    let removeType = this.props.action.split('_')[1]
+    let availableLabels = this.props.bundle.state.tags[removeType+'s'] || [];
+    let availableLabelsList = availableLabels.map((choice) => ({value: choice, label: choice}))
 
     if (this.state.label===null) {
       // then defaults based on kind
-      var defaultLabel = this.props.bundle.state.redirectArgs[removeType] || availableLabels[0]
+      let defaultLabel = this.props.bundle.state.redirectArgs[removeType] || availableLabels[0]
       this.setState({label: defaultLabel})
       this.props.onUpdatePacket({[removeType]: defaultLabel})
     }
@@ -411,12 +403,12 @@ class ActionContentRun extends Component {
     if (label === null || label === undefined) {
       return
     }
-    var context = this.props.action.split('_')[1]
+    let context = this.props.action.split('_')[1]
 
     console.log("requesting update to checksReport run_checks_"+context+"("+label+")")
 
     this.abortGetChecksReportController = new window.AbortController();
-    abortableFetch("http://"+this.props.app.state.serverHost+"/run_checks/"+this.props.bundle.state.bundleid+"/"+"run_checks_"+context+"/"+label, {signal: this.abortGetChecksReportController.signal})
+    abortableFetch(protocol+this.props.app.state.serverHost+"/run_checks/"+this.props.bundle.state.bundleid+"/"+"run_checks_"+context+"/"+label, {signal: this.abortGetChecksReportController.signal})
       .then(res => res.json())
       .then(json => {
         if (json.data.success) {
@@ -448,17 +440,17 @@ class ActionContentRun extends Component {
     this.props.onUpdatePacket({[this.props.action.split('_')[1]]: e.value})
   }
   getNewType = () => {
-    var runType = this.props.action.split('_')[1]
-    if (runType == 'compute') {
+    let runType = this.props.action.split('_')[1]
+    if (runType === 'compute') {
       return 'model'
-    } else if (runType == 'solver') {
+    } else if (runType === 'solver') {
       return 'solution'
     }
     return null
   }
 
   onChangeLabelNew = (inputValue, actionMeta) => {
-    var value = null
+    let value = null
     if (inputValue !== null) {
       value = inputValue.value
     }
@@ -473,38 +465,38 @@ class ActionContentRun extends Component {
   }
 
   render() {
-    var runType = this.props.action.split('_')[1]
-    var availableLabels = this.props.bundle.state.tags[runType+'s'] || [];
-    var availableLabelsList = availableLabels.map((choice) => ({value: choice, label: choice}))
+    let runType = this.props.action.split('_')[1]
+    let availableLabels = this.props.bundle.state.tags[runType+'s'] || [];
+    let availableLabelsList = availableLabels.map((choice) => ({value: choice, label: choice}))
 
     if (this.state.label===null) {
       // then defaults based on kind
-      var defaultLabel = this.props.bundle.state.redirectArgs[runType] || availableLabels[0]
+      let defaultLabel = this.props.bundle.state.redirectArgs[runType] || availableLabels[0]
       this.onChangeLabel({value: defaultLabel})
     }
 
-    var newType = this.getNewType();
+    let newType = this.getNewType();
 
     if (this.state.labelNew===null) {
       this.setState({labelNew: 'latest'})
       this.props.onUpdatePacket({[newType]: 'latest'})
     }
 
-    var labelNewChoices = cloneDeep(this.props.bundle.state.tags[newType+'s']) || [];
+    let labelNewChoices = cloneDeep(this.props.bundle.state.tags[newType+'s']) || [];
 
-    var labelNewValue = {value: this.state.labelNew, label: this.state.labelNew}
+    let labelNewValue = {value: this.state.labelNew, label: this.state.labelNew}
     // if (labelNewChoices.indexOf(this.state.labelNew) !== -1) {
-      // TODO: don't incdlue (overwrite) if latest and doesn't yet exist
+      // TODO: don't include (overwrite) if latest and doesn't yet exist
       // labelNewValue.label = this.state.labelNew + ' (overwrite)'
     // }
 
     if (labelNewChoices.indexOf('latest') === -1) {
       labelNewChoices.push('latest')
     }
-    var labelNewChoicesList = labelNewChoices.map((choice) => ({value: choice, label: choice +' (overwrite)'}))
+    let labelNewChoicesList = labelNewChoices.map((choice) => ({value: choice, label: choice +' (overwrite)'}))
 
 
-    var paramsFiltered = false
+    let paramsFiltered = false
     if (this.props.bundle.state.params !== null && this.state.label !== null) {
       paramsFiltered = this.props.bundle.filter(this.props.bundle.state.params, {context: [runType], [runType]: [this.state.label]}, [])
     }
@@ -556,12 +548,12 @@ class ActionContentAdopt extends Component {
     if (label === null || label === undefined) {
       return
     }
-    var context = this.props.action.split('_')[1]
+    let context = this.props.action.split('_')[1]
 
     console.log("requesting update to checksReport run_checks_"+context+"("+label+")")
 
     this.abortGetChecksReportController = new window.AbortController();
-    abortableFetch("http://"+this.props.app.state.serverHost+"/run_checks/"+this.props.bundle.state.bundleid+"/"+"run_checks_"+context+"/"+label, {signal: this.abortGetChecksReportController.signal})
+    abortableFetch(protocol+this.props.app.state.serverHost+"/run_checks/"+this.props.bundle.state.bundleid+"/"+"run_checks_"+context+"/"+label, {signal: this.abortGetChecksReportController.signal})
       .then(res => res.json())
       .then(json => {
         if (json.data.success) {
@@ -597,7 +589,7 @@ class ActionContentAdopt extends Component {
     this.props.onUpdatePacket({['remove_'+this.props.action.split('_')[1]]: !value})
   }
   onChangeDistribution = (inputValue, actionMeta) => {
-    var value = null
+    let value = null
     if (inputValue !== null) {
       value = inputValue.value
     }
@@ -610,34 +602,30 @@ class ActionContentAdopt extends Component {
     })
   }
   render() {
-    var runType = this.props.action.split('_')[1]
-    var availableLabels = this.props.bundle.state.tags[runType+'s'] || [];
-    var availableLabelsList = availableLabels.map((choice) => ({value: choice, label: choice}))
+    let runType = this.props.action.split('_')[1]
+    let availableLabels = this.props.bundle.state.tags[runType+'s'] || [];
+    let availableLabelsList = availableLabels.map((choice) => ({value: choice, label: choice}))
 
     if (this.state.label===null) {
       // then defaults based on kind
-      var defaultLabel = this.props.bundle.state.redirectArgs[runType] || availableLabels[0]
+      let defaultLabel = this.props.bundle.state.redirectArgs[runType] || availableLabels[0]
       this.onChangeLabel({value: defaultLabel})
     }
 
-    var paramsFiltered = false
-    var adoptDistributions = true;
+    let paramsFiltered = false
+    let adoptDistributions = true;
     if (this.props.bundle.state.params !== null && this.state.label !== null) {
       paramsFiltered = this.props.bundle.filter(this.props.bundle.state.params, {context: ['solution'], solution: [this.state.label]}, [])
 
       // determine if adopt_distributions parameter is True or False
-      var paramsAdoptDistributions = this.props.bundle.filter(this.props.bundle.state.params, {context: ['solution'], solution: [this.state.label], qualifier: ['adopt_distributions']}, [])[0]
+      let paramsAdoptDistributions = this.props.bundle.filter(this.props.bundle.state.params, {context: ['solution'], solution: [this.state.label], qualifier: ['adopt_distributions']}, [])[0]
       if (paramsAdoptDistributions.length) {
         adoptDistributions = this.props.bundle.state.params[paramsAdoptDistributions[0]].valuestr === 'True'
       }
     }
 
-    var distributionChoices = this.props.bundle.state.tags.distributions || [];
-    var distributionChoicesList = distributionChoices.map((choice) => ({value: choice, label: choice +' (overwrite)'}))
-
-
-
-
+    let distributionChoices = this.props.bundle.state.tags.distributions || [];
+    let distributionChoicesList = distributionChoices.map((choice) => ({value: choice, label: choice +' (overwrite)'}))
 
     return (
       <div>
@@ -665,7 +653,6 @@ class ActionContentAdopt extends Component {
               value={this.state.remove}
               onToggle={this.onChangeRemove} />
           </span>
-
         </div>
 
         {paramsFiltered ?
@@ -673,9 +660,6 @@ class ActionContentAdopt extends Component {
           :
           null
         }
-
-
-
       </div>
     )
   }
@@ -696,7 +680,6 @@ class ActionContentExportArrays extends Component {
         return
       }
 
-
       this.props.onUpdatePacket({uniqueids: e.map(item => item.value).join()})
       this.setState({params: e})
 
@@ -708,7 +691,7 @@ class ActionContentExportArrays extends Component {
   }
 
   render() {
-    var availableParamsList = []
+    let availableParamsList = []
     if (this.props.bundle.state.params) {
       mapObject(this.props.bundle.state.params, (uniqueid, param) => {
         if (param.class === 'FloatArrayParameter' && ['dataset', 'model'].indexOf(param.context)!== -1 && param.len > 0 && param.qualifier.indexOf('ld_') === -1) {
@@ -717,8 +700,7 @@ class ActionContentExportArrays extends Component {
       })
     }
 
-    var valueParamsList = this.state.params
-
+    let valueParamsList = this.state.params
 
     return (
       <div>
@@ -745,7 +727,6 @@ class ActionContentJobs extends Component {
     // this.props.bundle.state.pollingJobs {uniqueid: intervaleObject}
     // this.props.bundle.state.params {uniqueid: parameter}
 
-
     return (
       <div>
         <span>{Object.keys(this.props.bundle.state.pollingJobs).length} running jobs currently being polled</span>
@@ -766,7 +747,7 @@ class ActionContentSettings extends Component {
     }
   }
   onChangeTerminalCmd = (inputValue, actionMeta) => {
-    var value = null
+    let value = null
     if (inputValue !== null) {
       value = inputValue.value
     }
@@ -774,7 +755,7 @@ class ActionContentSettings extends Component {
     this.props.app.updateSetting('terminal_cmd', value)
   }
   onChangePythonCmd = (inputValue, actionMeta) => {
-    var value = null
+    let value = null
     if (inputValue !== null) {
       value = inputValue.value
     }
@@ -782,7 +763,7 @@ class ActionContentSettings extends Component {
     this.props.app.updateSetting('python_cmd', value)
   }
   onChangePythonLoglevel = (inputValue, actionMeta) => {
-    var value = null
+    let value = null
     if (inputValue !== null) {
       value = inputValue.value
     }
@@ -790,27 +771,27 @@ class ActionContentSettings extends Component {
     this.props.app.updateSetting('python_loglevel', value)
   }
   componentDidMount () {
-    var terminal_cmd = this.props.app.getSettingFromStorage('terminal_cmd') || null
+    let terminal_cmd = this.props.app.getSettingFromStorage('terminal_cmd') || null
     if (terminal_cmd === null) {
       terminal_cmd = 'xterm -T PHOEBE -e'
       this.props.app.updateSetting('terminal_cmd', terminal_cmd)
     }
     this.setState({terminalCmd: terminal_cmd})
 
-    var python_cmd = this.props.app.getSettingFromStorage('python_cmd') || null
+    let python_cmd = this.props.app.getSettingFromStorage('python_cmd') || null
     if (python_cmd === null) {
       python_cmd = 'python3'
       this.props.app.updateSetting('python_cmd', python_cmd)
     }
     this.setState({pythonCmd: python_cmd})
 
-    var python_loglevel = this.props.app.getSettingFromStorage('python_loglevel') || 'warning'
+    let python_loglevel = this.props.app.getSettingFromStorage('python_loglevel') || 'warning'
     this.setState({pythonLoglevel: python_loglevel})
   }
   render() {
-    var terminalCmdOptions = ['paste', 'xterm -T PHOEBE -e', 'gnome-terminal -e'].map((choice) => ({value: choice, label: choice}))
-    var pythonCmdOptions = ['python', 'python2', 'python3', 'ipython', 'ipython2', 'ipython3'].map((choice) => ({value: choice, label: choice}))
-    var pythonLoglevelOptions = ['none', 'error', 'warning', 'info', 'debug'].map((choice) => ({value: choice, label: choice}))
+    let terminalCmdOptions = ['paste', 'xterm -T PHOEBE -e', 'gnome-terminal -e'].map((choice) => ({value: choice, label: choice}))
+    let pythonCmdOptions = ['python', 'python2', 'python3', 'ipython', 'ipython2', 'ipython3'].map((choice) => ({value: choice, label: choice}))
+    let pythonLoglevelOptions = ['none', 'error', 'warning', 'info', 'debug'].map((choice) => ({value: choice, label: choice}))
 
     return (
       <div>
@@ -820,7 +801,7 @@ class ActionContentSettings extends Component {
             <React.Fragment>
               <label style={{width: "50%", textAlign: "right", paddingRight: "10px"}} title="executable command when launching terminal for python client">Terminal:</label>
               <span style={{width: "50%", lineHeight: "1.0", display: "inline-block", verticalAlign: "sub"}}>
-                <CreatableSelect options={terminalCmdOptions} value={{value: this.state.temrinalCmd, label: this.state.terminalCmd}} onChange={this.onChangeTerminalCmd} isMulti={false} />
+                <CreatableSelect options={terminalCmdOptions} value={{value: this.state.terminalCmd, label: this.state.terminalCmd}} onChange={this.onChangeTerminalCmd} isMulti={false} />
               </span>
             </React.Fragment>
             :
@@ -861,7 +842,7 @@ export class ActionPanel extends Component {
     };
   }
   onUpdatePacket = (packetChanges) => {
-    var packet = this.state.packet
+    let packet = this.state.packet
     packet.bundleid = this.props.bundle.state.bundleid
     packet.method = this.props.action
     for (const [key, value] of Object.entries(packetChanges)) {
@@ -898,7 +879,7 @@ export class ActionPanel extends Component {
 
     if (['add', 'run'].indexOf(this.props.action.split('_')[0]) !== -1 || ['import_model', 'import_solution', 'adopt_solution'].indexOf(this.props.action) !== -1) {
       // then we go to another screen once we receive tmpFilter
-      var toastID = toast.info(this.props.action+" submitted... waiting for response", { autoClose: false, closeButton: false });
+      let toastID = toast.info(this.props.action+" submitted... waiting for response", { autoClose: false, closeButton: false });
       this.props.bundle.setState({pendingBundleMethod: toastID});
       this.setState({waiting: true});
     } else {
@@ -907,10 +888,10 @@ export class ActionPanel extends Component {
 
   }
   removeAction = () => {
-    var context = this.props.app.queryParams.tmp.split(',').slice(-1)[0].split(':')[0].replace('%22', '')
-    var packet = {method: 'remove_'+context}
+    let context = this.props.app.queryParams.tmp.split(',').slice(-1)[0].split(':')[0].replace('%22', '')
+    let packet = {method: 'remove_'+context}
     // NOTE: this makes very specific assumptions about the format of URL
-    var label = this.props.app.queryParams.tmp.split(':').slice(-1)[0].split('|').slice(-1)[0].replace('%22', '')
+    let label = this.props.app.queryParams.tmp.split(':').slice(-1)[0].split('|').slice(-1)[0].replace('%22', '')
     packet[context] = label.replace('%22', '')
     console.log("removeAction: ")
     console.log(packet)
@@ -921,7 +902,7 @@ export class ActionPanel extends Component {
   gotoAction = (newAction, newRedirectArgs={}) => {
     this.props.app.setQueryParams({tmp: []})
     this.props.bundle.setState({redirectArgs: newRedirectArgs})
-    var url = generatePath(this.props.app.state.serverHost, this.props.bundle.state.bundleid, newAction, this.props.app.getSearchString())
+    let url = generatePath(this.props.app.state.serverHost, this.props.bundle.state.bundleid, newAction, this.props.app.getSearchString())
     if (Object.keys(this.state.packet).length) {
       this.setState({packet: {}})
     }
@@ -935,15 +916,15 @@ export class ActionPanel extends Component {
   }
   render() {
     if (this.state.redirect) {
-      return (<Redirect to={this.state.redirect}/>)
+      return (<Navigate to={this.state.redirect}/>)
     }
 
-    var action = this.props.action.split("_")[0];
-    var context = this.props.action.split("_")[1];
-    var actionIcon = "fas fa-fw "
-    var actionContent = null
+    let action = this.props.action.split("_")[0];
+    let context = this.props.action.split("_")[1];
+    let actionIcon = "fas fa-fw "
+    let actionContent = null
 
-    var tmpFilter = this.props.app.queryParams.tmp !== undefined && this.props.app.queryParams.tmp.length;
+    let tmpFilter = this.props.app.queryParams.tmp !== undefined && this.props.app.queryParams.tmp.length;
 
     if (this.state.waiting) {
       if (tmpFilter) {
@@ -956,7 +937,7 @@ export class ActionPanel extends Component {
       } else {
         actionContent =  <LogoSpinner pltStyle={{backgroundColor: "rgb(43, 113, 177)"}}/>
       }
-    } else if (action == 'add') {
+    } else if (action === 'add') {
       actionIcon += 'fa-plus'
       if (tmpFilter) {
         actionContent = <ActionContentNewParameters app={this.props.app} bundle={this.props.bundle}/>
@@ -973,77 +954,77 @@ export class ActionPanel extends Component {
       } else {
         actionContent = <ActionContentImport app={this.props.app} bundle={this.props.bundle} action={this.props.action} context={context} onUpdatePacket={this.onUpdatePacket}/>
       }
-    } else if (action == 'rename') {
+    } else if (action === 'rename') {
       actionIcon += 'fa-pen'
       actionContent = <ActionContentRename app={this.props.app} bundle={this.props.bundle} action={this.props.action} onUpdatePacket={this.onUpdatePacket}/>
-    } else if (action == 'remove') {
+    } else if (action === 'remove') {
       actionIcon += 'fa-minus'
       actionContent = <ActionContentRemove app={this.props.app} bundle={this.props.bundle} action={this.props.action} onUpdatePacket={this.onUpdatePacket}/>
-    } else if (action == 'run') {
+    } else if (action === 'run') {
       actionIcon += 'fa-play'
       if (tmpFilter) {
         actionContent = <ActionContentNewParameters app={this.props.app} bundle={this.props.bundle}/>
       } else {
         actionContent = <ActionContentRun app={this.props.app} bundle={this.props.bundle} action={this.props.action} onUpdatePacket={this.onUpdatePacket}/>
       }
-    } else if (action == 'adopt') {
+    } else if (action === 'adopt') {
       actionIcon += 'fa-check-double'
       if (tmpFilter) {
         actionContent = <ActionContentNewParameters app={this.props.app} bundle={this.props.bundle}/>
       } else {
         actionContent = <ActionContentAdopt app={this.props.app} bundle={this.props.bundle} action={this.props.action} onUpdatePacket={this.onUpdatePacket}/>
       }
-    } else if (this.props.action == 'edit_figure') {
+    } else if (this.props.action === 'edit_figure') {
       // no actionIcon because we have a tmpFilter to show parameters
       if (tmpFilter) {
         // NOTE: this makes very specific assumptions about the format of URL
-        var figure = this.props.app.queryParams.tmp.split('|').slice(-1)[0].replace('%22', '')
+        let figure = this.props.app.queryParams.tmp.split('|').slice(-1)[0].replace('%22', '')
         // console.log(figure)
         actionContent = <React.Fragment>
                           <FigurePanelWidth app={this.props.app} bundle={this.props.bundle} figure={figure}/>
                           <ActionContentNewParameters app={this.props.app} bundle={this.props.bundle} orderBy={'figure'}/>
                         </React.Fragment>
       }
-    } else if (this.props.action == 'view_figure') {
+    } else if (this.props.action === 'view_figure') {
       // no actionIcon because we have a tmpFilter to show parameters
       if (tmpFilter) {
         // NOTE: this makes very specific assumptions about the format of URL
-        var figure = this.props.app.queryParams.tmp.split('|').slice(-1)[0].replace('%22', '')
+        let figure = this.props.app.queryParams.tmp.split('|').slice(-1)[0].replace('%22', '')
         // console.log(figure)
         actionContent = <React.Fragment>
                           <FigurePanelWidth app={this.props.app} bundle={this.props.bundle} figure={figure}/>
                         </React.Fragment>
       }
-    } else if (this.props.action == 'edit_figure_times') {
+    } else if (this.props.action === 'edit_figure_times') {
       // no actionIcon because we have a tmpFilter to show parameters
       if (tmpFilter) {
         actionContent = <React.Fragment>
                           <ActionContentNewParameters app={this.props.app} bundle={this.props.bundle} orderBy={'figure'}/>
                         </React.Fragment>
       }
-    } else if (this.props.action == 'import_data') {
+    } else if (this.props.action === 'import_data') {
       actionIcon = null;
       actionContent = <FileReader app={this.props.app} bundle={this.props.bundle} onUpdatePackets={this.onUpdatePackets}/>
-    } else if (this.props.action == 'export_data') {
+    } else if (this.props.action === 'export_data') {
       actionIcon = null;
       actionContent = <ActionContentExportArrays app={this.props.app} bundle={this.props.bundle} action={this.props.action} onUpdatePacket={this.onUpdatePacket}/>
-    } else if (action == 'jobs') {
+    } else if (action === 'jobs') {
       actionContent = <ActionContentJobs app={this.props.app} bundle={this.props.bundle}/>
-    } else if (action == 'settings') {
+    } else if (action === 'settings') {
       actionIcon = null;
       actionContent = <ActionContentSettings app={this.props.app} bundle={this.props.bundle}/>
     }
 
-    var actionStyle = {margin: '5px'}
+    let actionStyle = {margin: '5px'}
     if (!this.state.actionActive) {
       actionStyle.pointerEvents = 'none'
       actionStyle.color = 'gray'
       actionStyle.borderColor = 'gray'
     }
 
-    var buttons = null
+    let buttons = null
     if (this.props.action === 'import_data') {
-      var hasPopulatedColumns = false
+      let hasPopulatedColumns = false
       for (const packet of this.state.packets) {
         if (packet.uniqueid !== null) {
           hasPopulatedColumns = true
@@ -1056,7 +1037,7 @@ export class ActionPanel extends Component {
     } else if (this.props.action === 'export_data') {
       buttons = <div style={{float: "right"}}>
                   <span onClick={this.closePanel} className="btn btn-primary" style={{margin: "5px"}} title={"cancel "+this.props.action+" and return to filtered parameters"}><span className="fas fa-fw fa-times"></span> cancel</span>
-                  <Link onClick={this.closePanel} href={"http://"+this.props.app.state.serverHost+'/export_arrays/'+this.props.bundle.state.bundleid+'/'+this.state.packet.uniqueids} download={this.props.bundle.state.bundleid+"_export_arrays.csv"} target={this.props.app.state.isElectron ? null : "_blank"} className="btn btn-primary" style={{actionStyle}} title="Download file containing exported arrays"><span className="fas fa-fw fa-download"></span> export arrays</Link>
+                  <MyLink onClick={this.closePanel} href={protocol+this.props.app.state.serverHost+'/export_arrays/'+this.props.bundle.state.bundleid+'/'+this.state.packet.uniqueids} download={this.props.bundle.state.bundleid+"_export_arrays.csv"} target={this.props.app.state.isElectron ? null : "_blank"} className="btn btn-primary" style={{actionStyle}} title="Download file containing exported arrays"><span className="fas fa-fw fa-download"></span> export arrays</MyLink>
               </div>
     } else if (['edit_figure', 'edit_figure_times', 'jobs'].indexOf(this.props.action) !== -1) {
       buttons = <div style={{float: "right"}}>
@@ -1071,28 +1052,23 @@ export class ActionPanel extends Component {
         buttons = <div style={{float: "right"}}>
                     {this.props.action !== 'adopt_solution' ?
                       <span onClick={this.removeAction} className="btn btn-primary" style={{margin: "5px"}} title="remove any added parameters and cancel"><span className="fas fa-fw fa-minus"></span> remove</span>
-                      :
-                      null
+                      : null
                     }
-                    {this.props.action == 'add_compute' ?
+                    {this.props.action === 'add_compute' ?
                       <span onClick={()=>this.gotoAction('run_compute', {compute: this.props.app.queryParams.tmp.split(':')[1].replace('%22', '')})} className="btn btn-primary" style={{margin: "5px"}} title="accept changes and go to run_compute"><span className="fas fa-fw fa-play"></span> run</span>
-                      :
-                      null
+                      : null
                     }
-                    {this.props.action == 'add_dataset' ?
+                    {this.props.action === 'add_dataset' ?
                       <span onClick={()=>this.gotoAction('import_data', {datasets: [this.props.app.queryParams.tmp.split(':')[1].replace('%22', '')]})} className="btn btn-primary" style={{margin: "5px"}} title="accept changes and import data from a file"><span className="fas fa-fw fa-upload"></span> import data</span>
-                      :
-                      null
+                      : null
                     }
-                    {this.props.action == 'add_solver' ?
+                    {this.props.action === 'add_solver' ?
                       <span onClick={()=>this.gotoAction('run_solver', {solver: this.props.app.queryParams.tmp.split(':')[1].replace('%22', '')})} className="btn btn-primary" style={{margin: "5px"}} title="accept changes and go to run_solver"><span className="fas fa-fw fa-play"></span> run</span>
-                      :
-                      null
+                      : null
                     }
-                    {this.props.action == 'run_solver' ?
+                    {this.props.action === 'run_solver' ?
                       <span onClick={()=>this.gotoAction('adopt_solution', {solution: this.props.app.queryParams.tmp.split(':')[1].replace('%22', '')})} className="btn btn-primary" style={{margin: "5px"}} title="accept changes and go to adopt_solution"><span className="fas fa-fw fa-check-double"></span> adopt</span>
-                      :
-                      null
+                      : null
                     }
                     <span onClick={this.closePanel} className="btn btn-primary" style={{margin: "5px"}} title="accept changes and return to filtered parameters"><span className="fas fa-fw fa-chevron-right"></span> continue</span>
                 </div>
@@ -1100,14 +1076,12 @@ export class ActionPanel extends Component {
         buttons = <div style={{float: "right"}}>
                     <span onClick={this.closePanel} className="btn btn-primary" style={{margin: "5px"}} title={"cancel "+this.props.action+" and return to filtered parameters"}><span className="fas fa-fw fa-times"></span> cancel</span>
                     { this.props.action === 'run_compute' ?
-                      <Link onClick={this.closePanel} href={"http://"+this.props.app.state.serverHost+'/export_compute/'+this.props.bundle.state.bundleid+'/'+this.state.packet.compute+'/'+this.state.packet.model} download={this.props.bundle.state.bundleid+"_run_compute_"+this.state.packet.compute+".py"} target={this.props.app.state.isElectron ? null : "_blank"} className="btn btn-primary" style={{actionStyle}} title="Download script to run on an external machine.  Once executed, use 'import_model' to import the results."><span className="fas fa-fw fa-download"></span> download script</Link>
-                      :
-                      null
+                      <MyLink onClick={this.closePanel} href={protocol+this.props.app.state.serverHost+'/export_compute/'+this.props.bundle.state.bundleid+'/'+this.state.packet.compute+'/'+this.state.packet.model} download={this.props.bundle.state.bundleid+"_run_compute_"+this.state.packet.compute+".py"} target={this.props.app.state.isElectron ? null : "_blank"} className="btn btn-primary" style={{actionStyle}} title="Download script to run on an external machine.  Once executed, use 'import_model' to import the results."><span className="fas fa-fw fa-download"></span> download script</MyLink>
+                      : null
                     }
                     { this.props.action === 'run_solver' ?
-                      <Link onClick={this.closePanel} href={"http://"+this.props.app.state.serverHost+'/export_solver/'+this.props.bundle.state.bundleid+'/'+this.state.packet.solver+'/'+this.state.packet.solution} download={this.props.bundle.state.bundleid+"_run_solver_"+this.state.packet.solver+".py"} target={this.props.app.state.isElectron ? null : "_blank"} className="btn btn-primary" style={{actionStyle}} title="Download script to run on an external machine.  Once executed, use 'import_solution' to import the results."><span className="fas fa-fw fa-download"></span> download script</Link>
-                      :
-                      null
+                      <MyLink onClick={this.closePanel} href={protocol+this.props.app.state.serverHost+'/export_solver/'+this.props.bundle.state.bundleid+'/'+this.state.packet.solver+'/'+this.state.packet.solution} download={this.props.bundle.state.bundleid+"_run_solver_"+this.state.packet.solver+".py"} target={this.props.app.state.isElectron ? null : "_blank"} className="btn btn-primary" style={{actionStyle}} title="Download script to run on an external machine.  Once executed, use 'import_solution' to import the results."><span className="fas fa-fw fa-download"></span> download script</MyLink>
+                      : null
                     }
                     <span onClick={this.submitAction} className="btn btn-primary" style={actionStyle} title={this.props.action}><span className={actionIcon}></span> {this.props.action}</span>
                 </div>
@@ -1126,8 +1100,6 @@ export class ActionPanel extends Component {
         </div>
 
         {buttons}
-
-
       </Panel>
     )
   }

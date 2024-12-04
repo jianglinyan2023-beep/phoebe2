@@ -8,6 +8,7 @@ const path = require('path');
 const url = require('url');
 
 const electron = require('electron');
+const { ipcMain } = require('electron');
 // Module to control application life.
 const app = electron.app;
 // Module to create native browser window.
@@ -42,7 +43,7 @@ if (options.argv.version) {
 }
 
 if (options.argv.u) {
-  var u = path.join(__dirname, '/../build/index_static.html')
+  let u = path.join(__dirname, '/../build/index_static.html')
   if (options.argv.f) {
     u += "?"+options.argv.f
   }
@@ -81,11 +82,8 @@ global.ignoreArgs = false;
 const setIgnoreArgs = (v) => {
   global.ignoreArgs = v
 }
-global.setIgnoreArgs = setIgnoreArgs;
-
 
 const prompt = require('electron-prompt');
-
 
 // make sure the packaged version of chromium can display the built index.html file
 //app.commandLine.appendSwitch('allow-file-access');
@@ -95,7 +93,7 @@ const BrowserWindow = electron.BrowserWindow;
 // Keep a global reference of the window object, if you don't, the window will
 // be closed automatically when the JavaScript object is garbage collected.
 let mainWindow;
-var showExitPrompt = true;
+let showExitPrompt = true;
 
 function createWindow() {
     // Create the browser window.
@@ -106,18 +104,21 @@ function createWindow() {
       height: 800,
       minHeight: 500,
       icon: __dirname + '/icons/phoebe.png',
-      webPreferences: { nodeIntegration: true }
+      webPreferences: {
+          preload: path.join(__dirname, '/../build/preload.js')
+      }
     });
 
     // and load the index.html of the app.
     const startUrl = process.env.ELECTRON_START_URL || url.format({
             pathname: path.join(__dirname, '/../build/index.html'),
-            protocol: 'file:',
+            protocol: 'file://',
             slashes: true
         });
+    console.log('Loading main URL:', startUrl)
     mainWindow.loadURL(startUrl);
     // Open the DevTools.
-    // mainWindow.webContents.openDevTools();
+    mainWindow.webContents.openDevTools();
 
     // Confirm before closing the app as that will kill the child-process server
     mainWindow.on('close', function(e) {
@@ -128,8 +129,8 @@ function createWindow() {
           fetch("http://localhost:"+global.pyPort+"/info")
             .then(res => res.json())
             .then(json => {
-              var choice = 0
-              var connectedClients = json.data.clients.filter(client => client !== global.clientid)
+              let choice = 0
+              let connectedClients = json.data.clients.filter(client => client !== global.clientid)
               if (connectedClients.length > 0 && !options.argv.c) {
                 // TODO: only show this if there are clients connected to the server.  Will need to have all clients subscribe and then have the server return the clientids in this fetch.
                 choice = electron.dialog.showMessageBoxSync(
@@ -169,10 +170,25 @@ function createWindow() {
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
-app.on('ready', createWindow);
+app.on('ready', () => {
+    // Use IPC to expose variables and functions to the renderer
+    ipcMain.handle('get-clientid', () => { return global.clientid })
+    ipcMain.handle('get-pyport', () => { return global.pyPort })
+    ipcMain.handle('get-args', () => { return global.args })
+    ipcMain.handle('launchChildProcessServer', launchChildProcessServer )
+    ipcMain.handle('ignoreArgs', () => { return global.ignoreArgs })
+    ipcMain.handle('setIgnoreArgs', setIgnoreArgs )
+    ipcMain.handle('launchPythonClient',  launchPythonClient )
+    ipcMain.handle('electronPrompt', electronPrompt )
+    ipcMain.handle('launchCommand', launchCommand)
+    ipcMain.handle('testAutofigInstalled', testAutofigInstalled)
+    ipcMain.handle('executeJSwithUserGesture', executeJSwithUserGesture )
+
+    createWindow()
+});
 
 // Quit when all windows are closed.
-app.on('window-all-closed', function () {
+app.on('window-all-closed', () => {
     // On OS X it is common for applications and their menu bar
     // to stay active until the user quits explicitly with Cmd + Q
     if (process.platform !== 'darwin') {
@@ -180,7 +196,7 @@ app.on('window-all-closed', function () {
     }
 });
 
-app.on('activate', function () {
+app.on('activate', ()=> {
     // On OS X it's common to re-create a window in the app when the
     // dock icon is clicked and there are no other windows open.
     if (mainWindow === null) {
@@ -191,17 +207,10 @@ app.on('activate', function () {
 // In this file you can include the rest of your app's specific main process
 // code. You can also put them in separate files and require them here.
 
-// functions that will be available to electron apps only.  These can be accessed
-// from JSX files if app.isElectron via
-// require('electron').remote.getGlobal('launchPythonClient'), for example
-
-// const electronStorage = require('electron-json-storage')
-// global.electronStorage = electronStorage
 
 const launchPythonClient = (terminal_cmd, terminal_execute_args, python_cmd, cmd) => {
   return child_process.spawn(terminal_cmd, terminal_execute_args.concat([python_cmd+' -i -c \"'+cmd+'\"']));
 }
-global.launchPythonClient = launchPythonClient;
 
 const electronPrompt = (title, label, value, width) => {
   prompt({
@@ -225,25 +234,22 @@ const electronPrompt = (title, label, value, width) => {
   // })
   .catch(console.error);
 }
-global.electronPrompt = electronPrompt;
 
 const launchCommand = (cmd) => {
-  cmd0 = cmd.split(' ')[0];
-  args = cmd.split(' ').slice(1);
-  return child_process.spawn(cmd0, args);
+    let cmd0 = cmd.split(' ')[0];
+    let args = cmd.split(' ').slice(1);
+    return child_process.spawn(cmd0, args);
 }
-global.launchCommand = launchCommand;
 
 const executeJSwithUserGesture = (code) => {
   return mainWindow.webContents.executeJavaScript(code, true)
 }
-global.executeJSwithUserGesture = executeJSwithUserGesture;
 
 function randomstr(N) {
-  var text = "";
-  var possible = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+  let text = "";
+  let possible = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
-  for (var i = 0; i < N; i++)
+  for (let i = 0; i < N; i++)
     text += possible.charAt(Math.floor(Math.random() * possible.length));
 
   return text;
@@ -255,16 +261,11 @@ global.clientid = 'desktop-'+randomstr(5)
 let pyProc = null;
 let pyPort = null;
 
-const selectPort = () => {
-  // TODO: logic for scanning for an unused port or try except if 5000 is already used
-  return '5000';
-}
-
 const testAutofigInstalled = () => {
-  ret = child_process.spawnSync('phoebe-autofig');
+  let ret = child_process.spawnSync('phoebe-autofig');
   if (ret.stdout!==null) {
     return 'phoebe-autofig';
-  };
+  }
   ret = child_process.spawnSync('autofig');
   if (ret.stdout!==null) {
     return 'autofig';
@@ -272,26 +273,25 @@ const testAutofigInstalled = () => {
     return null;
   }
 }
-global.testAutofigInstalled = testAutofigInstalled;
 
 global.pyPort = null;
 const launchChildProcessServer = () => {
-  // TODO: can we detect if phoebe-server is already running on this port and if so skip?  If something else is on this port, we should raise an error and exit or choose a new port
-  if (!pyPort) {
-    pyPort = options.argv.p || 5000;
-    pyProc = child_process.spawn('phoebe-server', ['--port', pyPort, '--parent', global.clientid]);
-    pyProc.on('error', () => {killChildProcessServer()});
-  }
+    // TODO: can we detect if phoebe-server is already running on this port and if so skip?  If something else is on this port, we should raise an error and exit or choose a new port
+    console.log("launching child process server!")
+    if (!pyPort) {
+        pyPort = options.argv.p || 5001;  // Matthias F: port 5000 is somehow used by firefox on my Mac
+        pyProc = child_process.spawn('phoebe-server', ['--port', pyPort, '--parent', global.clientid]);
+        pyProc.on('error', () => {killChildProcessServer()});
+    }
 
   // allow pyPort to be accessible from within the React app
   global.pyPort = pyPort; // if this is null, then phoebe-server not able to launch
 }
-global.launchChildProcessServer = launchChildProcessServer;
 
 const killChildProcessServer = () => {
   if (pyProc) {
     pyProc.kill();
-    // console.log('phoebe-server killed on port: '+global.pyPort);
+    console.log('phoebe-server killed on port: ' + global.pyPort);
   }
   pyProc = null;
   pyPort = null;
@@ -308,3 +308,5 @@ app.on('will-quit', killChildProcessServer);
 //   console.log('setting as protocolclient for phoebe')
 //   app.setAsDefaultProtocolClient('phoebe')
 // }
+
+

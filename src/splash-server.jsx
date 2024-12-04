@@ -1,16 +1,14 @@
 import React, { Component } from 'react';
-import {Redirect} from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 
-import {Link, generatePath, abortableFetch, getServerWarning} from './common';
+import {MyLink, generatePath, abortableFetch, getServerWarning, withRouter, protocol} from './common';
 
-// import {history} from './history';
 import {LogoSplash} from './logo';
 import {Statusbar} from './ui';
 
+let versionCompare = require('semver-compare');  // function that returns -1, 0, 1
 
-var versionCompare = require('semver-compare');  // function that returns -1, 0, 1
-
-export class SplashServer extends Component {
+class SplashServer extends Component {
   constructor(props) {
     super(props);
     this.splashScrollable = React.createRef();
@@ -18,13 +16,13 @@ export class SplashServer extends Component {
   }
   disableAllInput = () => {
     HTMLCollection.prototype[Symbol.iterator] = Array.prototype[Symbol.iterator];
-    for (var element of this.splashScrollable.current.children) {
+    for (let element of this.splashScrollable.current.children) {
       element.classList.add('disabled');
     }
   }
   enableAllInput = () => {
     HTMLCollection.prototype[Symbol.iterator] = Array.prototype[Symbol.iterator];
-    for (var element of this.splashScrollable.current.children) {
+    for (let element of this.splashScrollable.current.children) {
       element.classList.remove('disabled');
     }
   }
@@ -34,9 +32,9 @@ export class SplashServer extends Component {
   //   }
   // }
   componentDidMount() {
-    if (this.props.match.params.bundleid && this.props.app.state.serverStatus=='connected') {
+    if (this.props.match.params.bundleid && this.props.app.state.serverStatus==='connected') {
       // then we're trying to switch servers, so we need to download the current bundle before switching
-      var saveURL = "http://" + this.props.app.state.serverHost + "/save_bundle/" + this.props.match.params.bundleid
+      let saveURL = protocol + this.props.app.state.serverHost + "/save_bundle/" + this.props.match.params.bundleid
       console.log("saving bundle from "+saveURL)
 
       this.abortSaveTransferController = new window.AbortController();
@@ -44,7 +42,7 @@ export class SplashServer extends Component {
         .then(res => res.text())
         .then(json => {
           this.props.app.setState({bundleTransferJson: json})
-        }, err=> {
+        }, err => {
           // then we canceled the request
           console.log("received abort signal")
           this.props.app.setState({bundleTransferJson: null})
@@ -64,7 +62,7 @@ export class SplashServer extends Component {
     }
   }
   render() {
-    var bundleid = this.props.match.params.bundleid
+    let bundleid = this.props.match.params.bundleid
 
     let autoconnect
     if (this.props.app.state.isElectron) {
@@ -79,9 +77,9 @@ export class SplashServer extends Component {
 
     autoconnect = autoconnect && this.props.app.state.serverAllowAutoconnect && !bundleid
 
-    var skipChildServer = false;
+    let skipChildServer = false;
     if (this.props.app.state.isElectron) {
-      skipChildServer = window.require('electron').remote.getGlobal('pyPort') === null && window.require('electron').remote.getGlobal('args').n
+      skipChildServer = window.electronAPI.getPyPort() === null && window.electronAPI.getArgs().n
     }
 
     return(
@@ -89,32 +87,26 @@ export class SplashServer extends Component {
         <Statusbar app={this.props.app} bundleid={null} dark={true}/>
         <LogoSplash animationEffect="animateShimmer"/>
 
-        {this.props.app.state.isElectron && window.require('electron').remote.getGlobal('args').w ?
-          null
-          :
+        {this.props.app.state.isElectron && window.electronAPI.getArgs().w ?
+          null :
           <div className="splash-scrollable-header">
             {/* <p>Desktop application id: {remote.getGlobal('appid')}</p> */}
             {/* <p>Current connection: {this.props.app.state.serverHost} ({this.props.app.state.serverStatus})</p> */}
 
             <p style={{textAlign: "center", marginBottom: "0px", paddingLeft: "10px", paddingRight: "10px"}}>
               {bundleid ?
-                this.props.app.state.serverStatus==='connected' ?
-                  <b>Switch to Server</b>
-                  :
-                  <b>Connecting to Server...</b>
-                :
-                <b>Connect to Server</b>
+                this.props.app.state.serverStatus==='connected' ? <b>Switch to Server</b> : <b>Connecting to Server...</b>
+              : <b>Connect to Server</b>
               }
 
-              {/* <Link style={{float: "right"}} title="configure server settings" to="/settings/servers"><span className="fas fa-fw fa-cog"/></Link> */}
+              {/* <MyLink style={{float: "right"}} title="configure server settings" to="/settings/servers"><span className="fas fa-fw fa-cog"/></MyLink> */}
             </p>
 
             <div ref={this.splashScrollable} className="splash-scrollable">
               { this.props.app.state.isElectron ?
                 this.props.app.state.electronChildProcessPort !== null && !skipChildServer ?
                   <ServerButton key={"localhost:"+this.props.app.state.electronChildProcessPort} location={"localhost:"+this.props.app.state.electronChildProcessPort} autoconnect={autoconnect} switchServer={bundleid != null} isSpawned={true} app={this.props.app} splash={this} match={this.props.match}/>
-                  :
-                  <ServerInstallButton key={"server-not-installed"} app={this.props.app} splash={this} match={this.props.match} skipChildServer={skipChildServer}/>
+                  : <ServerInstallButton key={"server-not-installed"} app={this.props.app} splash={this} match={this.props.match} skipChildServer={skipChildServer}/>
                 :
                 null
               }
@@ -130,6 +122,8 @@ export class SplashServer extends Component {
   }
 }
 
+export default withRouter(SplashServer);
+
 class ServerStatusIcon extends Component {
   constructor(props) {
     super(props);
@@ -141,10 +135,10 @@ class ServerStatusIcon extends Component {
     // this.props.phoebeVersion
     // this.props.status ('connecting', 'connected', null)
     let title
-    var classes = "fas fa-fw"
-    var style = {display: "inline-block", float: "left", marginTop: "4px", textAlign: "center", textDecoration: "none"}
-    var to = null;
-    var onClick = null;
+    let classes = "fas fa-fw"
+    let style = {display: "inline-block", float: "left", marginTop: "4px", textAlign: "center", textDecoration: "none"}
+    let to = null;
+    let onClick = null;
 
     if (this.props.status) {
       if (this.props.status === 'connecting') {
@@ -177,7 +171,7 @@ class ServerStatusIcon extends Component {
     }
 
     return (
-      <Link style={style} className={classes} title={title} to={to} onClick={onClick} onMouseEnter={()=>{this.setState({hover:true})}} onMouseLeave={()=>{this.setState({hover:false})}}></Link>
+      <div style={style} className={classes} title={title} to={to} onClick={onClick} onMouseEnter={()=>{this.setState({hover:true})}} onMouseLeave={()=>{this.setState({hover:false})}}></div>
     )
   }
 }
@@ -185,7 +179,7 @@ class ServerStatusIcon extends Component {
 class ServerVersionSpan extends Component {
   render() {
     let text, title
-    var style = {display: "inline-block", float: "left", width: "60px", marginLeft: "5px", marginRight: "5px", textAlign: "center"}
+    let style = {display: "inline-block", float: "left", width: "60px", marginLeft: "5px", marginRight: "5px", textAlign: "center"}
 
     if (this.props.phoebeVersion) {
       style.border = "1px dotted #a1a1a1"
@@ -246,9 +240,9 @@ class ServerButton extends Component {
     };
   }
   getInfo = (scanTimeout, cancelConnectIfFail) => {
-    var location = this.props.location;
-    if (!location.startsWith("http://")) {
-      location = "http://" + location
+    let location = this.props.location;
+    if (!location.startsWith(protocol)) {
+      location = protocol + location
     }
 
     scanTimeout = scanTimeout || 0;
@@ -267,7 +261,9 @@ class ServerButton extends Component {
       // if any of this fails, we'll enter the catch section and ignore this matching
       // if the test succeeds, update the entry in component.state
       // this will then automatically queue a re-render of the underlying component
-      abortableFetch(location+"/info", {method: 'POST', body: JSON.stringify({client_version: this.props.app.state.clientVersion, clientid: this.props.app.state.clientid})})
+      abortableFetch(location+"/info", {method: 'POST', headers: {"content-type": "application/json"},
+                                                    body: JSON.stringify({client_version: this.props.app.state.clientVersion,
+                                                                                                clientid: this.props.app.state.clientid})})
         .then(res => res.json())
         .then(json => {
           this.setState({phoebeVersion: json.data.phoebe_version,
@@ -282,6 +278,7 @@ class ServerButton extends Component {
           //   this.cancelConnect();
           //   history.goBack();
           // }
+          console.error("fetch error: ", err)
           this.setState({phoebeVersion: null, clientMinVersion: null, clientWarning: null, parentId: null});
           this.getInfo(scanTimeout + 500)
         });
@@ -293,7 +290,7 @@ class ServerButton extends Component {
     // this.componentDidUpdate();
   }
   componentDidUpdate() {
-    var status = null
+    let status = null
     if (this.props.app.state.serverHost===this.props.location) {
       if (this.props.switchServer) {
         status = 'connected'
@@ -303,6 +300,11 @@ class ServerButton extends Component {
     }
     if (status !== this.state.status) {
       this.setState({status: status});
+    }
+
+    if (this.props.autoconnect && this.state.phoebeVersion && this.props.app.state.serverAllowAutoconnect && !this.state.status) {
+      this.props.app.setState({serverAllowAutoconnect: false})
+      return <Navigate to={generatePath(this.props.location)}/>
     }
   }
   componentWillUnmount() {
@@ -321,8 +323,8 @@ class ServerButton extends Component {
     if (e) {e.stopPropagation();}
 
     if (this.state.status) {
-      var doDisconnect = true
-      if (this.state.status==='connected') {
+      let doDisconnect = true
+      if (this.state.status === 'connected') {
         doDisconnect = confirm("Disconnecting will close the bundle and any unsaved changes will be lost.  Continue?")
       }
 
@@ -353,18 +355,15 @@ class ServerButton extends Component {
     if (e) {e.stopPropagation(); e.preventDefault(); return false;}
   }
   render() {
-    if (this.props.autoconnect && this.state.phoebeVersion && this.props.app.state.serverAllowAutoconnect && !this.state.status) {
-      this.props.app.setState({serverAllowAutoconnect: false})
-      return <Redirect to={generatePath(this.props.location)}/>
-    }
 
-    var btnClassName = "btn btn-transparent"
+
+    let btnClassName = "btn btn-transparent"
     if (!this.state.phoebeVersion) {
       btnClassName += " btn-transparent-disabled"
     }
 
     let locationText
-    var title = "connect to server at "+this.props.location+" running PHOEBE "+this.state.phoebeVersion
+    let title = "connect to server at "+this.props.location+" running PHOEBE "+this.state.phoebeVersion
 
     if (this.props.isSpawned) {
       if (this.state.phoebeVersion || !this.props.app.state.serverStartingChildProcess) {
@@ -376,13 +375,12 @@ class ServerButton extends Component {
       locationText = this.props.location
     }
 
-    var style={}
+    let style={}
     if (this.state.status==='connecting' || this.state.removeConfirmed || this.props.app.state.serverStatus==='connecting') {
       style = {pointerEvents: "none"}
     }
 
-
-    var removeStyle = {pointerEvents: "all"}
+    let removeStyle = {pointerEvents: "all"}
     if (this.state.removeConfirmed) {
       btnClassName += " btn-transparent-remove"
       removeStyle.color = "red"
@@ -391,9 +389,9 @@ class ServerButton extends Component {
       removeStyle.color = "transparent"
     }
 
-    var locationSpan = <span style={{display: "inline-block", float: "left", textAlign: "center", width: "calc(100% - 210px)"}}>{locationText}</span>
+    let locationSpan = <span style={{display: "inline-block", float: "left", textAlign: "center", width: "calc(100% - 210px)"}}>{locationText}</span>
 
-    var to = generatePath(this.props.location);
+    let to = generatePath(this.props.location);
     if (this.props.match.params.bundleid) {
       if (this.state.status==='connected') {
         to = generatePath(this.props.location, this.props.match.params.bundleid)
@@ -407,9 +405,8 @@ class ServerButton extends Component {
       }
     }
 
-
-    var clientNeedsUpdate = false
-    var serverNeedsUpdate = false
+    let clientNeedsUpdate = false
+    let serverNeedsUpdate = false
     if (this.state.clientMinVersion !== null) {
       clientNeedsUpdate = versionCompare(this.props.app.state.clientVersion, this.state.clientMinVersion) < 0
     }
@@ -417,26 +414,26 @@ class ServerButton extends Component {
       serverNeedsUpdate = versionCompare(this.state.phoebeVersion, this.props.app.state.serverMinVersion) < 0
     }
 
-    var href = null
-    var target = null
+    let href = null
+    let target = null
     if (serverNeedsUpdate) {
       to = null
-      href = "http://phoebe-project.org/install"
+      href = "https://phoebe-project.org/install"
       title = "server requires update to at least "+this.props.app.state.serverMinVersion
       target = "_blank"
     } else if (clientNeedsUpdate) {
       to = null
-      href = "http://phoebe-project.org/clients"
+      href = "https://phoebe-project.org/clients"
       title = "client needs update to at least "+this.state.clientMinVersion+" (currently "+this.props.app.state.clientVersion+") to connect to this server"
       target = "_blank"
     }
 
-    var serverWarning = getServerWarning(this.state.phoebeVersion);
+    let serverWarning = getServerWarning(this.state.phoebeVersion);
 
     return (
       // NOTE: we use onMouseOver instead of onMouseEnter here so that it is triggered when a server above is removed
       <div onMouseOver={this.hoverOn} onMouseLeave={this.hoverOff} className="splash-scrollable-btn-div" style={style}>
-        <Link className={btnClassName} to={to} href={href} target={target} title={title}>
+        <MyLink className={btnClassName} to={to} href={href} target={target} title={title}>
           <ServerStatusIcon app={this.props.app} phoebeVersion={this.state.phoebeVersion} status={this.state.status} autoconnect={this.props.autoconnect} serverButton={this}/>
           <ServerVersionSpan app={this.props.app}
                              phoebeVersion={this.state.phoebeVersion}
@@ -460,8 +457,7 @@ class ServerButton extends Component {
               <span className="far fa-fw fa-trash-alt" style={removeStyle} title="remove server from list"/>
             </span>
           }
-
-        </Link>
+        </MyLink>
       </div>
     )
 
@@ -476,28 +472,28 @@ class ServerInstallButton extends Component {
     };
   }
   openInstallLink = (e) => {
-    window.require('electron').shell.openExternal("http://phoebe-project.org/install")
+    window.shell.openExternal("https://phoebe-project.org/install")
     this.setState({openedInstallLink: true})
   }
   restartChildProcess = (e) => {
     console.log("ServerInstallButton.restartChildProcess")
-    window.require('electron').remote.getGlobal('launchChildProcessServer')()
+    window.electronAPI.launchChildProcessServer()
     this.props.app.getElectronChildProcessPort();
   }
   render() {
-    let onClick, title, text
-    if (this.state.openedInstallLink || this.props.skipChildServer) {
-      onClick = this.restartChildProcess
-      title = "Launch phoebe-server locally"
-      text = "Launch PHOEBE Server Locally"
-    } else {
-      onClick = this.openInstallLink
-      title = "Install phoebe-server locally or add an external server below"
-      text = "Install PHOEBE Server Locally"
-    }
+    let onClick, title, text, restartonClick, restartTitle, restartText
+    restartonClick = this.restartChildProcess
+    restartTitle = "Launch phoebe-server locally"
+    restartText = "Launch PHOEBE Server Locally"
+    onClick = this.openInstallLink
+    title = "Install phoebe-server locally or add an external server below"
+    text = "Install PHOEBE Server Locally"
 
     return (
       <div className="splash-scrollable-btn-div">
+        <span className="btn btn-transparent" title={restartTitle} onClick={restartonClick}>
+          {restartText}
+        </span>
         <span className="btn btn-transparent" title={title} onClick={onClick}>
           {text}
         </span>
@@ -515,8 +511,8 @@ class ServerAddButton extends Component {
     this.serverLocationInput = React.createRef()
   }
   addServer = (e) => {
-    var newServer = this.serverLocationInput.current.value
-    var servers = this.props.app.state.settingsServerHosts
+    let newServer = this.serverLocationInput.current.value
+    let servers = this.props.app.state.settingsServerHosts
     // TODO: more validation that this is an acceptable value... otherwise we're just asking for failures in the entry
     if (servers.indexOf(newServer)===-1) {
       servers.push(newServer)
